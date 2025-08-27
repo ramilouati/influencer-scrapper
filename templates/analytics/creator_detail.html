@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ creator.display_name|default:creator.username }} - Creator Details{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Page Header -->
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>
+                <i class="fas fa-user me-2"></i>
+                {{ creator.display_name|default:creator.username }}
+                {% if creator.is_verified %}
+                    <i class="fas fa-check-circle text-primary"></i>
+                {% endif %}
+            </h1>
+            <a href="/" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Creator Info -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-info-circle me-2"></i>Creator Information
+                </h6>
+            </div>
+            <div class="card-body text-center">
+                <img src="{{ creator.profile_picture|default:'/static/img/default-avatar.png' }}" 
+                     class="rounded-circle mb-3" width="120" height="120" alt="Profile Picture">
+                
+                <h5>{{ creator.display_name|default:creator.username }}</h5>
+                <p class="text-muted">@{{ creator.username }}</p>
+                
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="metric-value">{{ creator.followers_count|floatformat:0 }}</div>
+                        <div class="metric-label">Followers</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-value">{{ creator.total_videos }}</div>
+                        <div class="metric-label">Videos</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="metric-value">{{ creator.average_engagement_rate|floatformat:1 }}%</div>
+                        <div class="metric-label">Engagement</div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="text-start">
+                    <p><strong>Platform:</strong> 
+                        <span class="badge bg-primary">{{ creator.platform|title }}</span>
+                    </p>
+                    <p><strong>Verified:</strong> 
+                        {% if creator.is_verified %}
+                            <span class="text-success">✅ Yes</span>
+                        {% else %}
+                            <span class="text-muted">❌ No</span>
+                        {% endif %}
+                    </p>
+                    <p><strong>Private:</strong> 
+                        {% if creator.is_private %}
+                            <span class="text-warning">🔒 Yes</span>
+                        {% else %}
+                            <span class="text-success">🌐 No</span>
+                        {% endif %}
+                    </p>
+                    {% if creator.bio %}
+                        <p><strong>Bio:</strong><br>
+                        <small class="text-muted">{{ creator.bio|truncatechars:100 }}</small></p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Performance Metrics -->
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-line me-2"></i>Performance Metrics
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value">{{ creator.total_views|floatformat:0 }}</div>
+                            <div class="metric-label">Total Views</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value">{{ creator.average_views|floatformat:0 }}</div>
+                            <div class="metric-label">Avg Views</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value">{{ creator.views_per_follower|floatformat:1 }}</div>
+                            <div class="metric-label">Views/Follower</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value">{{ creator.total_videos }}</div>
+                            <div class="metric-label">Total Videos</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Videos -->
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-video me-2"></i>Recent Videos
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Caption</th>
+                                <th>Views</th>
+                                <th>Likes</th>
+                                <th>Comments</th>
+                                <th>Engagement</th>
+                                <th>Posted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for video in creator.video_set.all|slice:":10" %}
+                            <tr>
+                                <td>
+                                    <div class="video-caption">
+                                        {{ video.caption|truncatechars:50|default:"No caption" }}
+                                    </div>
+                                    {% if video.is_viral %}
+                                        <span class="badge bg-danger">Viral</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ video.views|floatformat:0 }}</td>
+                                <td>{{ video.likes|floatformat:0 }}</td>
+                                <td>{{ video.comments|floatformat:0 }}</td>
+                                <td>{{ video.engagement_rate|floatformat:1 }}%</td>
+                                <td>{{ video.posted_at|date:"M d, Y" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">
+                                    No videos found for this creator
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.metric-value {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.metric-label {
+    font-size: 0.875rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.metric-card {
+    text-align: center;
+    padding: 1rem;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+}
+
+.video-caption {
+    max-width: 200px;
+    word-wrap: break-word;
+}
+</style>
+{% endblock %}
+

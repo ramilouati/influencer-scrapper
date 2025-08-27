@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+
+{% block title %}Add Creator - Influencer Analytics{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Page Header -->
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-user-plus me-2"></i>Add Creator</h1>
+            <a href="/" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- URL Scraping Form -->
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-link me-2"></i>Add Creator from URL
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="urlScrapingForm">
+                    <div class="mb-3">
+                        <label for="creatorUrl" class="form-label">Creator URL</label>
+                        <input type="url" class="form-control" id="creatorUrl" 
+                               placeholder="https://www.instagram.com/username/ or https://www.tiktok.com/@username"
+                               required>
+                        <div class="form-text">
+                            Supported platforms: Instagram, TikTok, YouTube
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="createSnapshot" checked>
+                            <label class="form-check-label" for="createSnapshot">
+                                Create performance snapshot
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary" id="scrapeBtn">
+                        <i class="fas fa-download me-2"></i>Scrape & Add Creator
+                    </button>
+                </form>
+                
+                <!-- Loading indicator -->
+                <div id="loadingIndicator" class="d-none mt-3">
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm me-2" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <span>Scraping creator data...</span>
+                    </div>
+                </div>
+                
+                <!-- Results -->
+                <div id="scrapingResults" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Instructions -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-info-circle me-2"></i>Instructions
+                </h6>
+            </div>
+            <div class="card-body">
+                <h6>Supported URL Formats:</h6>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <strong>Instagram:</strong><br>
+                        <code>https://www.instagram.com/username/</code>
+                    </li>
+                    <li class="mb-2">
+                        <strong>TikTok:</strong><br>
+                        <code>https://www.tiktok.com/@username</code>
+                    </li>
+                    <li class="mb-2">
+                        <strong>YouTube:</strong><br>
+                        <code>https://www.youtube.com/@username</code>
+                    </li>
+                </ul>
+                
+                <hr>
+                
+                <h6>What gets scraped:</h6>
+                <ul class="small">
+                    <li>Profile information</li>
+                    <li>Follower count</li>
+                    <li>Post/video count</li>
+                    <li>Verification status</li>
+                    <li>Bio/description</li>
+                </ul>
+                
+                <div class="alert alert-info mt-3">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Note:</strong> Some profiles may be private or have limited data available.
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Additions -->
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-clock me-2"></i>Recent Additions
+                </h6>
+            </div>
+            <div class="card-body">
+                <div id="recentCreators">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-spinner fa-spin"></i> Loading...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadRecentCreators();
+    
+    // Handle form submission
+    document.getElementById('urlScrapingForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        scrapeCreator();
+    });
+});
+
+function scrapeCreator() {
+    const url = document.getElementById('creatorUrl').value.trim();
+    const createSnapshot = document.getElementById('createSnapshot').checked;
+    const scrapeBtn = document.getElementById('scrapeBtn');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const results = document.getElementById('scrapingResults');
+    
+    if (!url) {
+        Utils.showNotification('Please enter a valid URL', 'error');
+        return;
+    }
+    
+    // Show loading state
+    scrapeBtn.disabled = true;
+    loadingIndicator.classList.remove('d-none');
+    results.innerHTML = '';
+    
+    // Make API call to scrape URL
+    fetch('/api/scrape-url/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            url: url,
+            create_snapshot: createSnapshot
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        loadingIndicator.classList.add('d-none');
+        scrapeBtn.disabled = false;
+        
+        if (data.success) {
+            displayScrapingResults(data);
+            Utils.showNotification('Creator added successfully!', 'success');
+            document.getElementById('creatorUrl').value = '';
+            loadRecentCreators(); // Refresh recent creators
+        } else {
+            Utils.showNotification(data.error || 'Failed to scrape creator', 'error');
+            displayError(data.error || 'Unknown error occurred');
+        }
+    })
+    .catch(error => {
+        loadingIndicator.classList.add('d-none');
+        scrapeBtn.disabled = false;
+        console.error('Error:', error);
+        Utils.showNotification('Network error occurred', 'error');
+        displayError('Network error occurred');
+    });
+}
+
+function displayScrapingResults(data) {
+    const results = document.getElementById('scrapingResults');
+    const creator = data.creator;
+    
+    results.innerHTML = `
+        <div class="alert alert-success">
+            <h6><i class="fas fa-check-circle me-2"></i>Creator Added Successfully!</h6>
+            <div class="row mt-3">
+                <div class="col-md-6">
+                    <strong>Username:</strong> ${creator.username}<br>
+                    <strong>Display Name:</strong> ${creator.display_name || 'N/A'}<br>
+                    <strong>Platform:</strong> <span class="badge bg-primary">${creator.platform}</span>
+                </div>
+                <div class="col-md-6">
+                    <strong>Followers:</strong> ${Utils.formatNumber(creator.followers_count)}<br>
+                    <strong>Posts/Videos:</strong> ${Utils.formatNumber(creator.posts_count || 0)}<br>
+                    <strong>Verified:</strong> ${creator.is_verified ? '✅' : '❌'}
+                </div>
+            </div>
+            <div class="mt-3">
+                <a href="/creator/${creator.id}/" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-eye me-1"></i>View Creator Details
+                </a>
+            </div>
+        </div>
+    `;
+}
+
+function displayError(error) {
+    const results = document.getElementById('scrapingResults');
+    results.innerHTML = `
+        <div class="alert alert-danger">
+            <h6><i class="fas fa-exclamation-triangle me-2"></i>Scraping Failed</h6>
+            <p class="mb-0">${error}</p>
+        </div>
+    `;
+}
+
+function loadRecentCreators() {
+    fetch('/api/creators/?ordering=-created_at&limit=5')
+        .then(response => response.json())
+        .then(data => {
+            const container = document.getElementById('recentCreators');
+            
+            if (data.results && data.results.length > 0) {
+                container.innerHTML = data.results.map(creator => `
+                    <div class="d-flex align-items-center mb-2">
+                        <img src="${creator.profile_picture || '/static/img/default-avatar.png'}" 
+                             class="rounded-circle me-2" width="32" height="32" alt="Profile">
+                        <div class="flex-grow-1">
+                            <div class="fw-bold">${creator.display_name || creator.username}</div>
+                            <small class="text-muted">@${creator.username}</small>
+                        </div>
+                        <span class="badge bg-primary">${creator.platform}</span>
+                    </div>
+                `).join('');
+            } else {
+                container.innerHTML = '<div class="text-center text-muted">No creators added yet</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading recent creators:', error);
+            document.getElementById('recentCreators').innerHTML = 
+                '<div class="text-center text-muted">Error loading data</div>';
+        });
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}
+

@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+
+{% block title %}Competitor Analysis - Influencer Analytics{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Page Header -->
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-users me-2"></i>Competitor Analysis</h1>
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-primary" onclick="filterCompetitors('all')">All</button>
+                <button type="button" class="btn btn-outline-primary" onclick="filterCompetitors('instagram')">Instagram</button>
+                <button type="button" class="btn btn-outline-primary" onclick="filterCompetitors('tiktok')">TikTok</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Competitor Metrics -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Competitors
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="total-competitors">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Avg Followers
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="avg-followers">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-user-friends fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Avg Engagement
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="avg-engagement">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-percentage fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Top Performer
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="top-performer">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-trophy fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Competitor Comparison Chart -->
+<div class="row mb-4">
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Competitor Performance Comparison</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="competitorChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Platform Distribution</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="platformChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Competitors Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">Competitor Details</h6>
+                <div class="dropdown no-arrow">
+                    <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink" data-bs-toggle="dropdown">
+                        <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in">
+                        <a class="dropdown-item" href="#" onclick="exportCompetitors()">Export Data</a>
+                        <a class="dropdown-item" href="#" onclick="refreshCompetitors()">Refresh</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="competitors-table">
+                        <thead>
+                            <tr>
+                                <th>Creator</th>
+                                <th>Platform</th>
+                                <th>Followers</th>
+                                <th>Total Views</th>
+                                <th>Engagement Rate</th>
+                                <th>Growth Rate</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let competitorChart, platformChart;
+let currentFilter = 'all';
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', function() {
+    loadCompetitorData();
+    initializeCharts();
+});
+
+function loadCompetitorData() {
+    // Fetch competitor data from API
+    fetch('/api/creators/competitors/')
+        .then(response => response.json())
+        .then(data => {
+            updateMetrics(data);
+            updateTable(data);
+            updateCharts(data);
+        })
+        .catch(error => console.error('Error fetching competitor data:', error));
+}
+
+function updateMetrics(data) {
+    document.getElementById('total-competitors').textContent = data.total_competitors || 0;
+    document.getElementById('avg-followers').textContent = Utils.formatNumber(data.avg_followers || 0);
+    document.getElementById('avg-engagement').textContent = (data.avg_engagement || 0).toFixed(2) + '%';
+    document.getElementById('top-performer').textContent = data.top_performer || 'N/A';
+}
+
+function updateTable(data) {
+    const tableBody = document.getElementById('competitors-table').getElementsByTagName('tbody')[0];
+    tableBody.innerHTML = '';
+    
+    if (data.competitors && data.competitors.length > 0) {
+        data.competitors.forEach(competitor => {
+            const row = tableBody.insertRow();
+            row.innerHTML = `
+                <td>
+                    <div class="d-flex align-items-center">
+                        <img src="${competitor.profile_picture || '/static/img/default-avatar.png'}" 
+                             class="rounded-circle me-2" width="32" height="32" alt="Profile">
+                        <div>
+                            <strong>${competitor.display_name || competitor.username}</strong><br>
+                            <small class="text-muted">@${competitor.username}</small>
+                        </div>
+                    </div>
+                </td>
+                <td><span class="badge bg-primary">${competitor.platform}</span></td>
+                <td>${Utils.formatNumber(competitor.followers_count)}</td>
+                <td>${Utils.formatNumber(competitor.total_views)}</td>
+                <td>${(competitor.average_engagement_rate || 0).toFixed(2)}%</td>
+                <td>
+                    <span class="text-${competitor.followers_growth >= 0 ? 'success' : 'danger'}">
+                        ${competitor.followers_growth >= 0 ? '+' : ''}${competitor.followers_growth || 0}
+                    </span>
+                </td>
+                <td>
+                    <span class="badge bg-${competitor.is_active ? 'success' : 'secondary'}">
+                        ${competitor.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                </td>
+                <td>
+                    <a href="/creator/${competitor.id}/" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-eye"></i> View
+                    </a>
+                </td>
+            `;
+        });
+    } else {
+        tableBody.innerHTML = '<tr><td colspan="8" class="text-center">No competitor data available</td></tr>';
+    }
+}
+
+function initializeCharts() {
+    // Competitor Chart
+    const competitorCtx = document.getElementById('competitorChart').getContext('2d');
+    competitorChart = new Chart(competitorCtx, {
+        type: 'bar',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Followers',
+                data: [],
+                backgroundColor: 'rgba(78, 115, 223, 0.8)',
+                borderColor: 'rgba(78, 115, 223, 1)',
+                borderWidth: 1
+            }, {
+                label: 'Total Views',
+                data: [],
+                backgroundColor: 'rgba(28, 200, 138, 0.8)',
+                borderColor: 'rgba(28, 200, 138, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+    
+    // Platform Chart
+    const platformCtx = document.getElementById('platformChart').getContext('2d');
+    platformChart = new Chart(platformCtx, {
+        type: 'doughnut',
+        data: {
+            labels: [],
+            datasets: [{
+                data: [],
+                backgroundColor: [
+                    '#FF6384',
+                    '#36A2EB',
+                    '#FFCE56',
+                    '#4BC0C0'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+}
+
+function updateCharts(data) {
+    if (data.competitors && data.competitors.length > 0) {
+        // Update competitor chart
+        const labels = data.competitors.map(c => c.display_name || c.username);
+        const followersData = data.competitors.map(c => c.followers_count);
+        const viewsData = data.competitors.map(c => c.total_views);
+        
+        competitorChart.data.labels = labels;
+        competitorChart.data.datasets[0].data = followersData;
+        competitorChart.data.datasets[1].data = viewsData;
+        competitorChart.update();
+        
+        // Update platform chart
+        const platformData = data.platform_distribution || {};
+        platformChart.data.labels = Object.keys(platformData);
+        platformChart.data.datasets[0].data = Object.values(platformData);
+        platformChart.update();
+    }
+}
+
+function filterCompetitors(platform) {
+    currentFilter = platform;
+    
+    // Update active button
+    document.querySelectorAll('.btn-outline-primary').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Filter table data
+    const rows = document.querySelectorAll('#competitors-table tbody tr');
+    rows.forEach(row => {
+        if (platform === 'all') {
+            row.style.display = '';
+        } else {
+            const platformCell = row.cells[1];
+            const platformText = platformCell.textContent.toLowerCase();
+            row.style.display = platformText.includes(platform) ? '' : 'none';
+        }
+    });
+}
+
+function exportCompetitors() {
+    // Implement export functionality
+    Utils.showNotification('Export functionality coming soon!', 'info');
+}
+
+function refreshCompetitors() {
+    loadCompetitorData();
+    Utils.showNotification('Competitor data refreshed!', 'success');
+}
+</script>
+{% endblock %}
+

@@ -1,0 +1,390 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Influencer Analytics{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Page Header -->
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-tachometer-alt me-2"></i>Analytics Dashboard</h1>
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-primary" onclick="updateDashboard(7)">7 Days</button>
+                <button type="button" class="btn btn-outline-primary active" onclick="updateDashboard(30)">30 Days</button>
+                <button type="button" class="btn btn-outline-primary" onclick="updateDashboard(90)">90 Days</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Metrics Cards -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Creators
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="total-creators">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Total Videos
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="total-videos">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-video fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Total Views
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="total-views">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-eye fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Avg Engagement
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="avg-engagement">-</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-percentage fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">Performance Trends</h6>
+                <div class="dropdown no-arrow">
+                    <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink" data-bs-toggle="dropdown">
+                        <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in">
+                        <a class="dropdown-item" href="#" onclick="updateChart('views')">Views</a>
+                        <a class="dropdown-item" href="#" onclick="updateChart('engagement')">Engagement</a>
+                        <a class="dropdown-item" href="#" onclick="updateChart('followers')">Followers</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <canvas id="performanceChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Platform Distribution</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="platformChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top Performers and Recent Activity -->
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Top Performing Creators</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="top-creators-table">
+                        <thead>
+                            <tr>
+                                <th>Creator</th>
+                                <th>Platform</th>
+                                <th>Followers</th>
+                                <th>Total Views</th>
+                                <th>Engagement</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Viral Videos</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="viral-videos-table">
+                        <thead>
+                            <tr>
+                                <th>Video</th>
+                                <th>Creator</th>
+                                <th>Views</th>
+                                <th>Engagement</th>
+                                <th>Posted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Recent Activity</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="recent-activity-table">
+                        <thead>
+                            <tr>
+                                <th>Creator</th>
+                                <th>Content</th>
+                                <th>Type</th>
+                                <th>Views</th>
+                                <th>Engagement</th>
+                                <th>Posted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let performanceChart, platformChart;
+let currentPeriod = 30;
+
+// Initialize dashboard
+document.addEventListener('DOMContentLoaded', function() {
+    updateDashboard(currentPeriod);
+    initializeCharts();
+});
+
+function updateDashboard(days) {
+    currentPeriod = days;
+    
+    // Update active button
+    document.querySelectorAll('.btn-outline-primary').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Fetch dashboard data
+    fetch(`/api/creators/dashboard/?days=${days}`)
+        .then(response => response.json())
+        .then(data => {
+            updateMetrics(data);
+            updateTables(data);
+            updateCharts(data);
+        })
+        .catch(error => console.error('Error fetching dashboard data:', error));
+}
+
+function updateMetrics(data) {
+    document.getElementById('total-creators').textContent = data.total_creators.toLocaleString();
+    document.getElementById('total-videos').textContent = data.total_videos.toLocaleString();
+    document.getElementById('total-views').textContent = data.total_views.toLocaleString();
+    document.getElementById('avg-engagement').textContent = data.average_engagement_rate.toFixed(2) + '%';
+}
+
+function updateTables(data) {
+    // Update top creators table
+    const topCreatorsTable = document.getElementById('top-creators-table').getElementsByTagName('tbody')[0];
+    topCreatorsTable.innerHTML = '';
+    
+    data.top_performing_creators.forEach(creator => {
+        const row = topCreatorsTable.insertRow();
+        row.innerHTML = `
+            <td><strong>${creator.display_name}</strong><br><small class="text-muted">@${creator.username}</small></td>
+            <td><span class="badge bg-primary">${creator.platform}</span></td>
+            <td>${creator.followers_count.toLocaleString()}</td>
+            <td>${creator.total_views.toLocaleString()}</td>
+            <td>${creator.average_engagement_rate.toFixed(2)}%</td>
+        `;
+    });
+    
+    // Update viral videos table
+    const viralVideosTable = document.getElementById('viral-videos-table').getElementsByTagName('tbody')[0];
+    viralVideosTable.innerHTML = '';
+    
+    data.viral_videos.forEach(video => {
+        const row = viralVideosTable.insertRow();
+        row.innerHTML = `
+            <td><strong>${video.caption ? video.caption.substring(0, 50) + '...' : 'No caption'}</strong></td>
+            <td>@${video.creator_username}</td>
+            <td>${video.views.toLocaleString()}</td>
+            <td>${video.engagement_rate.toFixed(2)}%</td>
+            <td>${new Date(video.posted_at).toLocaleDateString()}</td>
+        `;
+    });
+    
+    // Update recent activity table
+    const recentActivityTable = document.getElementById('recent-activity-table').getElementsByTagName('tbody')[0];
+    recentActivityTable.innerHTML = '';
+    
+    data.recent_activity.forEach(video => {
+        const row = recentActivityTable.insertRow();
+        row.innerHTML = `
+            <td><strong>${video.creator_display_name}</strong><br><small class="text-muted">@${video.creator_username}</small></td>
+            <td>${video.caption ? video.caption.substring(0, 60) + '...' : 'No caption'}</td>
+            <td><span class="badge bg-secondary">${video.content_type}</span></td>
+            <td>${video.views.toLocaleString()}</td>
+            <td>${video.engagement_rate.toFixed(2)}%</td>
+            <td>${new Date(video.posted_at).toLocaleDateString()}</td>
+        `;
+    });
+}
+
+function initializeCharts() {
+    // Performance Chart
+    const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+    performanceChart = new Chart(performanceCtx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Total Views',
+                data: [],
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+    
+    // Platform Chart
+    const platformCtx = document.getElementById('platformChart').getContext('2d');
+    platformChart = new Chart(platformCtx, {
+        type: 'doughnut',
+        data: {
+            labels: [],
+            datasets: [{
+                data: [],
+                backgroundColor: [
+                    '#FF6384',
+                    '#36A2EB',
+                    '#FFCE56',
+                    '#4BC0C0'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+}
+
+function updateCharts(data) {
+    // Update platform chart
+    const platformLabels = Object.keys(data.platform_distribution);
+    const platformData = Object.values(data.platform_distribution);
+    
+    platformChart.data.labels = platformLabels;
+    platformChart.data.datasets[0].data = platformData;
+    platformChart.update();
+    
+    // For performance chart, you might want to fetch time-series data
+    // This is a placeholder - you'd need to implement time-series data fetching
+    updatePerformanceChart();
+}
+
+function updatePerformanceChart() {
+    // Fetch performance trends data
+    fetch(`/api/performance-snapshots/trends/?days=${currentPeriod}`)
+        .then(response => response.json())
+        .then(data => {
+            const labels = data.map(item => new Date(item.snapshot_date).toLocaleDateString());
+            const viewsData = data.map(item => item.total_views);
+            
+            performanceChart.data.labels = labels;
+            performanceChart.data.datasets[0].data = viewsData;
+            performanceChart.update();
+        })
+        .catch(error => console.error('Error fetching performance data:', error));
+}
+
+function updateChart(metric) {
+    // Update chart based on selected metric
+    console.log('Updating chart for metric:', metric);
+    // Implementation would depend on the metric selected
+}
+</script>
+{% endblock %}
+

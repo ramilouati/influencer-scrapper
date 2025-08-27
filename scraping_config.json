@@ -1,0 +1,13 @@
+{
+  "platform": "both",
+  "posts_limit": 20,
+  "instagram_username": "",
+  "instagram_password": "",
+  "usernames": [
+    "instagram:example_user1",
+    "instagram:example_user2",
+    "tiktok:example_user3",
+    "tiktok:example_user4"
+  ]
+}
+
