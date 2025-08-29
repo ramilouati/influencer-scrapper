@@ -42,7 +42,7 @@ class Command(BaseCommand):
         
         try:
             for url in urls:
-                self.stdout.write(f'\n🔍 Scraping URL: {url}')
+                self.stdout.write(f'\nScraping URL: {url}')
                 
                 try:
                     # Scrape data from URL
@@ -50,8 +50,11 @@ class Command(BaseCommand):
                     
                     if 'error' in profile_data:
                         self.stdout.write(
-                            self.style.ERROR(f'❌ Error: {profile_data["error"]}')
+                            self.style.ERROR(f'Error: {profile_data["error"]}')
                         )
+                        # Check if this is a captcha error
+                        if profile_data.get('captcha_detected'):
+                            self.stdout.write(f'   Captcha Detected: Yes')
                         failed_scrapes += 1
                         continue
                     
@@ -61,47 +64,47 @@ class Command(BaseCommand):
                     self.stdout.write(f'   Display Name: {profile_data.get("display_name", "N/A")}')
                     self.stdout.write(f'   Followers: {profile_data.get("followers_count", 0):,}')
                     self.stdout.write(f'   Posts/Videos: {profile_data.get("posts_count", 0):,}')
-                    self.stdout.write(f'   Verified: {"✅" if profile_data.get("is_verified") else "❌"}')
-                    self.stdout.write(f'   Private: {"🔒" if profile_data.get("is_private") else "🌐"}')
+                    self.stdout.write(f'   Verified: {"Yes" if profile_data.get("is_verified") else "No"}')
+                    self.stdout.write(f'   Private: {"Yes" if profile_data.get("is_private") else "No"}')
                     
                     # Save to database
                     creator = processor.process_creator_data(profile_data)
                     if creator:
                         self.stdout.write(
-                            self.style.SUCCESS(f'✅ Successfully saved: {creator.username}')
+                            self.style.SUCCESS(f'Successfully saved: {creator.username}')
                         )
                         
                         # Create performance snapshot if requested
                         if create_snapshots:
                             snapshot = processor.create_performance_snapshot(creator)
                             if snapshot:
-                                self.stdout.write(f'   📊 Created performance snapshot')
+                                self.stdout.write(f'   Created performance snapshot')
                         
                         successful_scrapes += 1
                     else:
                         self.stdout.write(
-                            self.style.WARNING(f'⚠️ Failed to save data for: {profile_data.get("username")}')
+                            self.style.WARNING(f'Failed to save data for: {profile_data.get("username")}')
                         )
                         failed_scrapes += 1
                 
                 except Exception as e:
                     self.stdout.write(
-                        self.style.ERROR(f'❌ Error scraping {url}: {str(e)}')
+                        self.style.ERROR(f'Error scraping {url}: {str(e)}')
                     )
                     failed_scrapes += 1
                     logger.error(f'Error scraping {url}: {str(e)}')
             
             # Display final statistics
             self.stdout.write(
-                self.style.SUCCESS(f'\n🎉 Scraping completed!')
+                self.style.SUCCESS(f'\nScraping completed!')
             )
-            self.stdout.write(f'✅ Successful: {successful_scrapes}')
-            self.stdout.write(f'❌ Failed: {failed_scrapes}')
+            self.stdout.write(f'Successful: {successful_scrapes}')
+            self.stdout.write(f'Failed: {failed_scrapes}')
             
             # Display processor statistics
             stats = processor.get_stats()
-            self.stdout.write(f'📊 Created creators: {stats["created_creators"]}')
-            self.stdout.write(f'🔄 Updated creators: {stats["updated_creators"]}')
+            self.stdout.write(f'Created creators: {stats["created_creators"]}')
+            self.stdout.write(f'Updated creators: {stats["updated_creators"]}')
             
         except Exception as e:
             self.stdout.write(

@@ -23,6 +23,9 @@ class Creator(models.Model):
     followers_count = models.PositiveIntegerField(default=0)
     following_count = models.PositiveIntegerField(default=0)
     
+    # Content metrics
+    posts_count = models.PositiveIntegerField(default=0, help_text="Number of posts/videos from scraping")
+    
     # Account status
     is_verified = models.BooleanField(default=False)
     is_private = models.BooleanField(default=False)

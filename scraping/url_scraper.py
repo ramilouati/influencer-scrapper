@@ -19,29 +19,54 @@ class URLScraper:
     def __init__(self):
         self.session = requests.Session()
         self.ua = UserAgent()
+        self.user_agent_index = 0
         self.setup_session()
     
     def setup_session(self):
         """Setup requests session with headers and cookies."""
+        # Rotate between multiple user agents to avoid detection
+        user_agents = [
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        ]
+        
         self.session.headers.update({
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'User-Agent': user_agents[0],  # We'll rotate this
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
+            'Accept-Language': 'en-US,en;q=0.9,en;q=0.8',
             'Accept-Encoding': 'gzip, deflate, br',
             'Connection': 'keep-alive',
             'Upgrade-Insecure-Requests': '1',
             'Sec-Fetch-Dest': 'document',
             'Sec-Fetch-Mode': 'navigate',
             'Sec-Fetch-Site': 'none',
+            'Sec-Fetch-User': '?1',
             'Cache-Control': 'max-age=0',
+            'DNT': '1',
+            'Referer': 'https://www.tiktok.com/',
+            'Origin': 'https://www.tiktok.com'
         })
         
-        # Add common cookies that help bypass basic detection
-        # Note: For real scraping, you'd need to get these from a logged-in browser
+        # Add TikTok-specific cookies that help bypass basic detection
         self.session.cookies.update({
-            'ig_did': 'fake_ig_did_value',
-            'ig_nrcb': '1',
+            'ttwid': 'fake_ttwid_value',
+            'tt_csrf_token': 'fake_csrf_token',
+            'msToken': 'fake_ms_token'
         })
+    
+    def rotate_user_agent(self):
+        """Rotate to next user agent to avoid detection."""
+        user_agents = [
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        ]
+        self.user_agent_index = (self.user_agent_index + 1) % len(user_agents)
+        self.session.headers['User-Agent'] = user_agents[self.user_agent_index]
+        logger.info(f"Rotated to user agent: {user_agents[self.user_agent_index]}")
     
     def extract_username_from_url(self, url: str) -> Optional[str]:
         """Extract username from various URL formats."""
@@ -257,7 +282,50 @@ class URLScraper:
         return profile_data
     
     def scrape_tiktok_profile(self, username: str, original_url: str = None) -> Dict[str, Any]:
-        """Scrape TikTok profile."""
+        """Scrape TikTok profile using HTTP-based method first, then Playwright as backup."""
+        try:
+            # Try HTTP-based scraping first (it's working well!)
+            logger.info(f"Trying HTTP-based TikTok scraping for: {username}")
+            profile_data = self._fallback_tiktok_scraping(username, original_url)
+            
+            # If we got good data, return it immediately
+            if profile_data.get('followers_count', 0) > 0 or profile_data.get('posts_count', 0) > 0:
+                logger.info(f"HTTP-based scraping successful for {username}: {profile_data.get('followers_count')} followers, {profile_data.get('posts_count')} posts")
+                return profile_data
+            
+            # Only try Playwright if HTTP method didn't get data AND Playwright is available
+            try:
+                logger.info(f"HTTP method didn't get data, trying Playwright for: {username}")
+                from .playwright_scraper import PlaywrightScraper
+                with PlaywrightScraper() as playwright_scraper:
+                    playwright_data = playwright_scraper.scrape_tiktok_profile(username, original_url)
+                    
+                    # Check if Playwright detected captcha
+                    if playwright_data.get('captcha_detected'):
+                        logger.info(f"Playwright detected captcha for {username}")
+                        return playwright_data
+                    
+                    # If Playwright got data, use it
+                    if playwright_data.get('followers_count', 0) > 0 or playwright_data.get('posts_count', 0) > 0:
+                        logger.info(f"Playwright scraping successful for {username}")
+                        return playwright_data
+                    
+            except ImportError:
+                logger.info(f"Playwright not available, skipping Playwright attempt for {username}")
+            except Exception as e:
+                logger.warning(f"Playwright failed for {username}: {str(e)}")
+            
+            # Return HTTP results (they might have partial data)
+            logger.info(f"Returning HTTP results for {username}")
+            return profile_data
+                
+        except Exception as e:
+            logger.error(f"Error with TikTok scraping for {username}: {str(e)}")
+            # Always fallback to HTTP method if anything fails
+            return self._fallback_tiktok_scraping(username, original_url)
+    
+    def _fallback_tiktok_scraping(self, username: str, original_url: str = None) -> Dict[str, Any]:
+        """Fallback TikTok scraping method using basic HTTP requests."""
         profile_data = {
             'username': username,
             'display_name': '',
@@ -273,7 +341,17 @@ class URLScraper:
         }
         
         try:
+            # Rotate user agent before each request
+            self.rotate_user_agent()
+            
             url = f"https://www.tiktok.com/@{username}"
+            
+            # Add random delay to avoid rate limiting
+            import random
+            import time
+            delay = random.uniform(1, 3)
+            time.sleep(delay)
+            
             response = self.session.get(url, timeout=15)
             
             if response.status_code == 200:
@@ -299,14 +377,18 @@ class URLScraper:
                     except json.JSONDecodeError:
                         pass
                 
-                # Method 2: __UNIVERSAL_DATA_FOR_REHYDRATION__ (fallback)
+                # Method 2: __UNIVERSAL_DATA_FOR_REHYDRATION__ (ScrapFly technique)
                 if not user_info:
                     match = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">(.*?)</script>', page_source, re.DOTALL)
                     if match:
                         try:
                             json_data = json.loads(match.group(1))
-                            if 'defaultScope' in json_data:
-                                user_info = json_data['defaultScope'].get('webapp.user-detail', {}).get('userInfo', {}).get('user', {})
+                            # Use ScrapFly's proven data path
+                            if '__DEFAULT_SCOPE__' in json_data:
+                                user_detail = json_data['__DEFAULT_SCOPE__'].get('webapp.user-detail', {})
+                                if 'userInfo' in user_detail:
+                                    user_info = user_detail['userInfo']
+                                    logger.info(f"Found user info using ScrapFly technique for {username}")
                         except json.JSONDecodeError:
                             pass
                 

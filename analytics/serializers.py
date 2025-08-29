@@ -16,7 +16,7 @@ class CreatorSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'display_name', 'platform', 'profile_url', 
             'profile_picture', 'bio', 'followers_count', 'following_count',
-            'is_verified', 'is_private', 'is_active', 'is_competitor',
+            'posts_count', 'is_verified', 'is_private', 'is_active', 'is_competitor',
             'competitor_notes', 'first_tracked', 'last_updated',
             'total_videos', 'total_views', 'average_views', 
             'average_engagement_rate', 'views_per_follower'

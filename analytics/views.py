@@ -17,6 +17,10 @@ from .serializers import (
     PerformanceSnapshotSerializer, CompetitorAnalysisSerializer, AnalyticsSummarySerializer,
     CreatorComparisonSerializer, SearchFilterSerializer
 )
+from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class CreatorViewSet(viewsets.ModelViewSet):
@@ -399,10 +403,21 @@ def creator_detail_view(request, creator_id):
     return render(request, 'analytics/creator_detail.html', context)
 
 
+def creators_view(request):
+    """Creators list view."""
+    creators = Creator.objects.all().order_by('-last_updated')
+    context = {
+        'creators': creators
+    }
+    return render(request, 'analytics/creators.html', context)
+
+
 def competitor_analysis_view(request):
     """Competitor analysis view."""
-    competitors = Creator.objects.filter(is_competitor=True)
-    context = {'competitors': competitors}
+    competitors = Creator.objects.filter(is_competitor=True).order_by('-last_updated')
+    context = {
+        'competitors': competitors
+    }
     return render(request, 'analytics/competitor_analysis.html', context)
 
 
@@ -414,15 +429,21 @@ def add_creator_view(request):
     return render(request, 'analytics/add_creator.html', context)
 
 
+def video_analytics_view(request):
+    """Video analytics dashboard view."""
+    return render(request, 'analytics/video_analytics.html')
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @csrf_exempt
 def scrape_url_api(request):
     """API endpoint to scrape creator data from URL."""
     try:
-        data = json.loads(request.body)
+        data = request.data
         url = data.get('url', '').strip()
         create_snapshot = data.get('create_snapshot', False)
+        mark_as_competitor = data.get('mark_as_competitor', False)
         
         if not url:
             return Response({
@@ -430,24 +451,31 @@ def scrape_url_api(request):
                 'error': 'URL is required'
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        # Import here to avoid circular imports
-        from scraping.url_scraper import URLScraper
-        from scraping.data_processor import DataProcessor
-        
-        scraper = URLScraper()
-        processor = DataProcessor()
-        
+        # Use URLScraper directly for reliable scraping
         try:
-            # Scrape data from URL
+            from scraping.url_scraper import URLScraper
+            from scraping.data_processor import DataProcessor
+            
+            # Create scraper and processor instances
+            scraper = URLScraper()
+            processor = DataProcessor()
+            
+            # Scrape data directly
+            logger.info(f"Starting direct scraping for URL: {url}")
             profile_data = scraper.scrape_from_url(url)
             
-            if 'error' in profile_data:
+            logger.info(f"Scraping results: {profile_data}")
+            
+            # Check if we have captcha detection or errors
+            if profile_data.get('captcha_detected') or 'error' in profile_data:
+                error_msg = profile_data.get('error', 'Captcha or verification page detected')
                 return Response({
                     'success': False,
-                    'error': profile_data['error']
+                    'error': error_msg,
+                    'captcha_detected': profile_data.get('captcha_detected', False)
                 }, status=status.HTTP_400_BAD_REQUEST)
             
-            # Save to database
+            # Save to database using the processor
             creator = processor.process_creator_data(profile_data)
             if not creator:
                 return Response({
@@ -455,27 +483,288 @@ def scrape_url_api(request):
                     'error': 'Failed to save creator data'
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             
+            # Mark as competitor if requested
+            if mark_as_competitor:
+                creator.is_competitor = True
+                creator.save()
+            
             # Create performance snapshot if requested
             if create_snapshot:
-                processor.create_performance_snapshot(creator)
+                snapshot = processor.create_performance_snapshot(creator)
+                if snapshot:
+                    logger.info(f"Created performance snapshot for {creator.username}")
             
-            # Return success response
+            # Return success response with the actual scraped data
             serializer = CreatorSerializer(creator)
             return Response({
                 'success': True,
                 'creator': serializer.data,
-                'message': f'Successfully added {creator.username}'
+                'message': f'Successfully added {creator.username}',
+                'scraped_data': {
+                    'platform': profile_data.get('platform', creator.platform),
+                    'followers_count': profile_data.get('followers_count', creator.followers_count),
+                    'posts_count': profile_data.get('posts_count', creator.posts_count),
+                    'is_verified': profile_data.get('is_verified', creator.is_verified),
+                    'is_private': profile_data.get('is_private', creator.is_private)
+                }
             })
             
-        finally:
-            scraper.close()
+        except Exception as e:
+            logger.error(f"Error during direct scraping: {str(e)}")
+            return Response({
+                'success': False,
+                'error': f'Scraping failed: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             
+    except Exception as e:
+        return Response({
+            'success': False,
+            'error': str(e)
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@csrf_exempt
+def create_creator_api(request):
+    """API endpoint to manually create a creator."""
+    try:
+        data = json.loads(request.body)
+        
+        # Validate required fields
+        username = data.get('username', '').strip()
+        platform = data.get('platform', '').strip()
+        
+        if not username or not platform:
+            return Response({
+                'success': False,
+                'error': 'Username and platform are required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Check if creator already exists
+        if Creator.objects.filter(username=username, platform=platform).exists():
+            return Response({
+                'success': False,
+                'error': f'Creator {username} already exists on {platform}'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Create creator data
+        creator_data = {
+            'username': username,
+            'platform': platform,
+            'display_name': data.get('display_name', ''),
+            'bio': data.get('bio', ''),
+            'followers_count': data.get('followers_count', 0),
+            'following_count': data.get('following_count', 0),
+            'is_verified': data.get('is_verified', False),
+            'is_private': data.get('is_private', False),
+            'is_active': data.get('is_active', True),
+            'is_competitor': data.get('is_competitor', False),
+            'profile_url': data.get('profile_url', f'https://www.{platform}.com/{username}'),
+            'competitor_notes': data.get('competitor_notes', '')
+        }
+        
+        # Create creator
+        creator = Creator.objects.create(**creator_data)
+        
+        # Create performance snapshot
+        from scraping.data_processor import DataProcessor
+        processor = DataProcessor()
+        processor.create_performance_snapshot(creator)
+        
+        # Return success response
+        serializer = CreatorSerializer(creator)
+        return Response({
+            'success': True,
+            'creator': serializer.data,
+            'message': f'Successfully created {creator.username}'
+        })
+        
     except json.JSONDecodeError:
         return Response({
             'success': False,
             'error': 'Invalid JSON data'
         }, status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
+        return Response({
+            'success': False,
+            'error': str(e)
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def video_analytics_api(request):
+    """Get video analytics and insights."""
+    try:
+        creator_id = request.GET.get('creator_id')
+        platform = request.GET.get('platform')
+        content_type = request.GET.get('content_type')
+        date_from = request.GET.get('date_from')
+        date_to = request.GET.get('date_to')
+        
+        # Build video queryset
+        videos = Video.objects.select_related('creator')
+        
+        if creator_id:
+            videos = videos.filter(creator_id=creator_id)
+        if platform:
+            videos = videos.filter(creator__platform=platform)
+        if content_type:
+            videos = videos.filter(content_type=content_type)
+        if date_from:
+            videos = videos.filter(posted_at__gte=date_from)
+        if date_to:
+            videos = videos.filter(posted_at__lte=date_to)
+        
+        # Get analytics
+        total_videos = videos.count()
+        total_views = videos.aggregate(Sum('views'))['views__sum'] or 0
+        total_likes = videos.aggregate(Sum('likes'))['likes__sum'] or 0
+        total_comments = videos.aggregate(Sum('comments'))['comments__sum'] or 0
+        total_shares = videos.aggregate(Sum('shares'))['shares__sum'] or 0
+        
+        # Top performing videos
+        top_videos = videos.order_by('-views')[:10]
+        top_videos_data = []
+        for video in top_videos:
+            top_videos_data.append({
+                'id': video.id,
+                'platform_video_id': video.platform_video_id,
+                'caption': video.caption[:100] + '...' if len(video.caption) > 100 else video.caption,
+                'content_type': video.content_type,
+                'views': video.views,
+                'likes': video.likes,
+                'comments': video.comments,
+                'shares': video.shares,
+                'engagement_rate': float(video.engagement_rate),
+                'posted_at': video.posted_at.isoformat(),
+                'creator_username': video.creator.username,
+                'creator_platform': video.creator.platform,
+                'is_viral': video.is_viral,
+                'views_per_follower': float(video.views_per_follower) if video.views_per_follower else 0
+            })
+        
+        # Engagement analysis
+        engagement_rates = videos.values_list('engagement_rate', flat=True)
+        avg_engagement = sum(engagement_rates) / len(engagement_rates) if engagement_rates else 0
+        
+        # Content type distribution
+        content_type_dist = videos.values('content_type').annotate(
+            count=Count('id'),
+            avg_views=Avg('views'),
+            avg_engagement=Avg('engagement_rate')
+        )
+        
+        # Viral videos
+        viral_videos = videos.filter(is_viral=True).count()
+        
+        # Performance trends (last 30 days)
+        from datetime import timedelta
+        thirty_days_ago = timezone.now() - timedelta(days=30)
+        recent_videos = videos.filter(posted_at__gte=thirty_days_ago)
+        recent_avg_views = recent_videos.aggregate(Avg('views'))['views__avg'] or 0
+        
+        return Response({
+            'success': True,
+            'analytics': {
+                'total_videos': total_videos,
+                'total_views': total_views,
+                'total_likes': total_likes,
+                'total_comments': total_comments,
+                'total_shares': total_shares,
+                'average_views': total_views / total_videos if total_videos > 0 else 0,
+                'average_engagement_rate': float(avg_engagement),
+                'viral_videos_count': viral_videos,
+                'recent_avg_views': float(recent_avg_views)
+            },
+            'top_videos': top_videos_data,
+            'content_type_distribution': list(content_type_dist),
+            'filters_applied': {
+                'creator_id': creator_id,
+                'platform': platform,
+                'content_type': content_type,
+                'date_from': date_from,
+                'date_to': date_to
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Error in video analytics API: {str(e)}")
+        return Response({
+            'success': False,
+            'error': str(e)
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def creator_videos_api(request, creator_id):
+    """Get all videos for a specific creator."""
+    try:
+        creator = Creator.objects.get(id=creator_id)
+        videos = creator.videos.all().order_by('-posted_at')
+        
+        # Pagination
+        paginator = Paginator(videos, 20)
+        page = request.GET.get('page', 1)
+        
+        try:
+            videos_page = paginator.page(page)
+        except (PageNotAnInteger, EmptyPage):
+            videos_page = paginator.page(1)
+        
+        # Serialize videos
+        videos_data = []
+        for video in videos_page:
+            videos_data.append({
+                'id': video.id,
+                'platform_video_id': video.platform_video_id,
+                'caption': video.caption,
+                'content_type': video.content_type,
+                'video_url': video.video_url,
+                'thumbnail_url': video.thumbnail_url,
+                'views': video.views,
+                'likes': video.likes,
+                'comments': video.comments,
+                'shares': video.shares,
+                'saves': video.saves,
+                'engagement_rate': float(video.engagement_rate),
+                'duration': video.duration,
+                'posted_at': video.posted_at.isoformat(),
+                'hashtags': video.hashtags,
+                'mentions': video.mentions,
+                'is_viral': video.is_viral,
+                'views_per_follower': float(video.views_per_follower) if video.views_per_follower else 0,
+                'total_engagement': video.total_engagement
+            })
+        
+        return Response({
+            'success': True,
+            'creator': {
+                'id': creator.id,
+                'username': creator.username,
+                'platform': creator.platform,
+                'followers_count': creator.followers_count,
+                'posts_count': creator.posts_count
+            },
+            'videos': videos_data,
+            'pagination': {
+                'current_page': videos_page.number,
+                'total_pages': videos_page.paginator.num_pages,
+                'total_videos': videos_page.paginator.count,
+                'has_next': videos_page.has_next(),
+                'has_previous': videos_page.has_previous()
+            }
+        })
+        
+    except Creator.DoesNotExist:
+        return Response({
+            'success': False,
+            'error': 'Creator not found'
+        }, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        logger.error(f"Error in creator videos API: {str(e)}")
         return Response({
             'success': False,
             'error': str(e)

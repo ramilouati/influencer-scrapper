@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""
+Extract video data from Chrome with debugging enabled.
+"""
+
+import requests
+import json
+import time
+
+def extract_video_data():
+    """Extract video data from Chrome debugging port."""
+    
+    print(f"🎬 Extracting Video Data from Chrome")
+    print(f"{'='*50}")
+    
+    # Try to connect to Chrome debugging port
+    debug_port = 9222
+    
+    try:
+        print(f"🔌 Connecting to Chrome on port {debug_port}...")
+        
+        # Check if Chrome is accessible
+        response = requests.get(f'http://localhost:{debug_port}/json/version', timeout=5)
+        if response.status_code == 200:
+            print(f"✅ Connected to Chrome!")
+            
+            # Get list of tabs
+            tabs_response = requests.get(f'http://localhost:{debug_port}/json/list', timeout=5)
+            if tabs_response.status_code == 200:
+                tabs = tabs_response.json()
+                print(f"📱 Found {len(tabs)} tabs")
+                
+                # Find TikTok tab
+                tiktok_tab = None
+                for tab in tabs:
+                    if 'tiktok.com' in tab.get('url', ''):
+                        tiktok_tab = tab
+                        print(f"🎯 Found TikTok tab: {tab.get('title', 'Unknown')}")
+                        break
+                
+                if tiktok_tab:
+                    # Execute JavaScript to extract video data
+                    js_code = """
+                    (function() {
+                        console.log('Starting video extraction...');
+                        
+                        // Look for video elements
+                        const videos = [];
+                        
+                        // Method 1: Video grid items
+                        const videoItems = document.querySelectorAll('[data-e2e="user-post-item"], [data-e2e*="video"], .video-feed-item, .user-post-item');
+                        console.log('Video items found:', videoItems.length);
+                        
+                        if (videoItems.length > 0) {
+                            for (let i = 0; i < Math.min(12, videoItems.length); i++) {
+                                const item = videoItems[i];
+                                const videoData = {
+                                    index: i + 1,
+                                    url: '',
+                                    thumbnail: '',
+                                    caption: '',
+                                    views: 0,
+                                    likes: 0,
+                                    comments: 0,
+                                    shares: 0
+                                };
+                                
+                                // Extract URL
+                                const link = item.querySelector('a[href*="/video/"]');
+                                if (link) {
+                                    videoData.url = link.href;
+                                }
+                                
+                                // Extract thumbnail
+                                const img = item.querySelector('img');
+                                if (img) {
+                                    videoData.thumbnail = img.src;
+                                }
+                                
+                                // Extract caption
+                                const text = item.textContent.trim();
+                                if (text && text.length > 10) {
+                                    videoData.caption = text.substring(0, 100);
+                                }
+                                
+                                // Extract engagement metrics from text
+                                const allText = item.textContent;
+                                
+                                // Look for view count (1.2M, 123K, 1,234)
+                                const viewMatch = allText.match(/(\\d+(?:,\\d+)*)\\s*views?/i);
+                                if (viewMatch) {
+                                    videoData.views = parseInt(viewMatch[1].replace(/,/g, ''));
+                                }
+                                
+                                // Look for like count
+                                const likeMatch = allText.match(/(\\d+(?:,\\d+)*)\\s*likes?/i);
+                                if (likeMatch) {
+                                    videoData.likes = parseInt(likeMatch[1].replace(/,/g, ''));
+                                }
+                                
+                                // Look for comment count
+                                const commentMatch = allText.match(/(\\d+(?:,\\d+)*)\\s*comments?/i);
+                                if (commentMatch) {
+                                    videoData.comments = parseInt(commentMatch[1].replace(/,/g, ''));
+                                }
+                                
+                                // Look for share count
+                                const shareMatch = allText.match(/(\\d+(?:,\\d+)*)\\s*shares?/i);
+                                if (shareMatch) {
+                                    videoData.shares = parseInt(shareMatch[1].replace(/,/g, ''));
+                                }
+                                
+                                // Calculate total engagement
+                                videoData.engagement = videoData.views + videoData.likes + videoData.comments + videoData.shares;
+                                
+                                videos.push(videoData);
+                            }
+                        } else {
+                            console.log('No video items found with standard selectors');
+                            
+                            // Alternative: Look for any clickable elements
+                            const clickableElements = document.querySelectorAll('a[href*="/video/"], [class*="video"], [class*="post"]');
+                            console.log('Alternative elements found:', clickableElements.length);
+                            
+                            for (let i = 0; i < Math.min(12, clickableElements.length); i++) {
+                                const elem = clickableElements[i];
+                                videos.push({
+                                    index: i + 1,
+                                    url: elem.href || '',
+                                    thumbnail: elem.querySelector('img')?.src || '',
+                                    caption: elem.textContent.trim().substring(0, 100) || '',
+                                    views: 0,
+                                    likes: 0,
+                                    comments: 0,
+                                    shares: 0,
+                                    engagement: 0
+                                });
+                            }
+                        }
+                        
+                        console.log('Extraction complete. Videos found:', videos.length);
+                        return videos;
+                    })();
+                    """
+                    
+                    print(f"🔍 Executing JavaScript to extract video data...")
+                    
+                    # Execute JavaScript in the tab
+                    execute_response = requests.post(
+                        f'http://localhost:{debug_port}/json/protocol/Runtime/evaluate',
+                        json={
+                            'id': 1,
+                            'method': 'Runtime.evaluate',
+                            'params': {
+                                'expression': js_code,
+                                'returnByValue': True
+                            }
+                        },
+                        timeout=10
+                    )
+                    
+                    if execute_response.status_code == 200:
+                        result = execute_response.json()
+                        print(f"📊 JavaScript execution result:")
+                        print(f"  Status: {result.get('result', {}).get('type', 'Unknown')}")
+                        
+                        if 'result' in result and 'value' in result['result']:
+                            videos = result['result']['value']
+                            
+                            if videos and len(videos) > 0:
+                                print(f"\n🎉 SUCCESS! Extracted {len(videos)} videos!")
+                                print(f"\n📊 VIDEO DATA SUMMARY:")
+                                
+                                total_views = sum(v.get('views', 0) for v in videos)
+                                total_likes = sum(v.get('likes', 0) for v in videos)
+                                total_comments = sum(v.get('comments', 0) for v in videos)
+                                total_shares = sum(v.get('shares', 0) for v in videos)
+                                
+                                print(f"  - Total videos: {len(videos)}")
+                                print(f"  - Total views: {total_views:,}")
+                                print(f"  - Total likes: {total_likes:,}")
+                                print(f"  - Total comments: {total_comments:,}")
+                                print(f"  - Total shares: {total_shares:,}")
+                                print(f"  - Total engagement: {total_views + total_likes + total_comments + total_shares:,}")
+                                
+                                # Show detailed video data
+                                print(f"\n📹 DETAILED VIDEO DATA:")
+                                for i, video in enumerate(videos):
+                                    print(f"\n  🎬 Video {i+1}:")
+                                    print(f"    URL: {video.get('url', 'N/A')[:60]}...")
+                                    print(f"    Caption: {video.get('caption', 'N/A')[:50]}...")
+                                    print(f"    Views: {video.get('views', 0):,}")
+                                    print(f"    Likes: {video.get('likes', 0):,}")
+                                    print(f"    Comments: {video.get('comments', 0):,}")
+                                    print(f"    Shares: {video.get('shares', 0):,}")
+                                    print(f"    Engagement: {video.get('engagement', 0):,}")
+                                
+                                # Save to file
+                                with open('extracted_videos.json', 'w', encoding='utf-8') as f:
+                                    json.dump(videos, f, indent=2, ensure_ascii=False)
+                                print(f"\n💾 Data saved to: extracted_videos.json")
+                                
+                                return videos
+                            else:
+                                print(f"  ❌ No videos extracted from JavaScript")
+                                print(f"  This might mean:")
+                                print(f"    - Videos haven't loaded yet")
+                                print(f"    - Different selectors are needed")
+                                print(f"    - Page structure has changed")
+                        else:
+                            print(f"  ❌ JavaScript execution failed")
+                            print(f"  Result: {result}")
+                    else:
+                        print(f"  ❌ Failed to execute JavaScript in tab")
+                        print(f"  Response: {execute_response.status_code}")
+                        print(f"  Content: {execute_response.text}")
+                else:
+                    print(f"  ❌ No TikTok tab found in Chrome")
+                    print(f"  Please make sure TikTok is open in Chrome")
+            else:
+                print(f"  ❌ Failed to get Chrome tabs")
+                print(f"  Response: {tabs_response.status_code}")
+        else:
+            print(f"  ❌ Chrome not accessible on port {debug_port}")
+            print(f"  Make sure Chrome is running with --remote-debugging-port=9222")
+            
+    except requests.exceptions.ConnectionError:
+        print(f"  ❌ Could not connect to Chrome on port {debug_port}")
+        print(f"  Chrome may not be running or debugging not enabled")
+    except Exception as e:
+        print(f"  ❌ Error: {e}")
+        import traceback
+        traceback.print_exc()
+    
+    return []
+
+if __name__ == "__main__":
+    print(f"🚀 Starting video data extraction...")
+    print(f"💡 Make sure Chrome is running with debugging enabled!")
+    print(f"   (Use test_chrome_with_profile.py to launch Chrome)")
+    
+    videos = extract_video_data()
+    
+    if videos:
+        print(f"\n🎉 SUCCESS! Extracted {len(videos)} videos with engagement data!")
+        print(f"  You can now get video counts, views, likes, comments, and shares!")
+    else:
+        print(f"\n😞 Video extraction failed.")
+        print(f"  Check the error messages above.")
+
+
+

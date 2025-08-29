@@ -23,6 +23,16 @@ class DataProcessor:
     def process_creator_data(self, profile_data: Dict[str, Any]) -> Optional[Creator]:
         """Process and save creator profile data."""
         try:
+            # Check for errors first
+            if 'error' in profile_data:
+                logger.warning(f"Skipping creator creation due to error: {profile_data['error']}")
+                return None
+            
+            # Check for captcha detection
+            if profile_data.get('captcha_detected', False):
+                logger.warning(f"Skipping creator creation due to captcha detection for: {profile_data.get('username', 'unknown')}")
+                return None
+            
             username = profile_data.get('username', '').strip()
             platform = profile_data.get('platform', '').lower()
             
@@ -39,6 +49,7 @@ class DataProcessor:
                     'bio': profile_data.get('bio', ''),
                     'followers_count': profile_data.get('followers_count', 0),
                     'following_count': profile_data.get('following_count', 0),
+                    'posts_count': profile_data.get('posts_count', 0),
                     'is_verified': profile_data.get('is_verified', False),
                     'is_private': profile_data.get('is_private', False),
                     'profile_picture': profile_data.get('profile_picture', ''),
@@ -56,6 +67,7 @@ class DataProcessor:
                 creator.bio = profile_data.get('bio', creator.bio)
                 creator.followers_count = profile_data.get('followers_count', creator.followers_count)
                 creator.following_count = profile_data.get('following_count', creator.following_count)
+                creator.posts_count = profile_data.get('posts_count', creator.posts_count)
                 creator.is_verified = profile_data.get('is_verified', creator.is_verified)
                 creator.is_private = profile_data.get('is_private', creator.is_private)
                 creator.profile_picture = profile_data.get('profile_picture', creator.profile_picture)
@@ -87,18 +99,20 @@ class DataProcessor:
                 creator=creator,
                 defaults={
                     'caption': video_data.get('caption', ''),
-                    'content_type': self._map_content_type(video_data.get('media_type', 'video')),
-                    'video_url': video_data.get('url', ''),
-                    'views': video_data.get('views_count', 0),
-                    'likes': video_data.get('likes_count', 0),
-                    'comments': video_data.get('comments_count', 0),
-                    'shares': video_data.get('shares_count', 0),
-                    'saves': video_data.get('saves_count', 0),
+                    'content_type': self._map_content_type(video_data.get('content_type', 'video')),
+                    'video_url': video_data.get('video_url', ''),
+                    'thumbnail_url': video_data.get('thumbnail_url', ''),
+                    'views': video_data.get('views', 0),
+                    'likes': video_data.get('likes', 0),
+                    'comments': video_data.get('comments', 0),
+                    'shares': video_data.get('shares', 0),
+                    'saves': video_data.get('saves', 0),
+                    'duration': video_data.get('duration', 0),
                     'posted_at': video_data.get('posted_at', timezone.now()),
                     'hashtags': video_data.get('hashtags', []),
                     'mentions': video_data.get('mentions', []),
-                    'is_viral': self._is_viral(video_data.get('views_count', 0)),
-                    'viral_threshold': 10000
+                    'is_viral': self._is_viral(video_data.get('views', 0)),
+                    'viral_threshold': 10000  # Default threshold
                 }
             )
             
@@ -106,16 +120,20 @@ class DataProcessor:
                 self.created_videos += 1
                 logger.info(f"Created new video: {platform_video_id} for {creator.username}")
             else:
-                # Update existing video
+                # Update existing video with new data
                 video.caption = video_data.get('caption', video.caption)
-                video.views = video_data.get('views_count', video.views)
-                video.likes = video_data.get('likes_count', video.likes)
-                video.comments = video_data.get('comments_count', video.comments)
-                video.shares = video_data.get('shares_count', video.shares)
-                video.saves = video_data.get('saves_count', video.saves)
+                video.content_type = self._map_content_type(video_data.get('content_type', video.content_type))
+                video.video_url = video_data.get('video_url', video.video_url)
+                video.thumbnail_url = video_data.get('thumbnail_url', video.thumbnail_url)
+                video.views = video_data.get('views', video.views)
+                video.likes = video_data.get('likes', video.likes)
+                video.comments = video_data.get('comments', video.comments)
+                video.shares = video_data.get('shares', video.shares)
+                video.saves = video_data.get('saves', video.saves)
+                video.duration = video_data.get('duration', video.duration)
+                video.posted_at = video_data.get('posted_at', video.posted_at)
                 video.hashtags = video_data.get('hashtags', video.hashtags)
                 video.mentions = video_data.get('mentions', video.mentions)
-                video.is_viral = self._is_viral(video_data.get('views_count', 0))
                 video.last_updated = timezone.now()
                 video.save()
                 
@@ -138,6 +156,45 @@ class DataProcessor:
                 videos.append(video)
         
         return videos
+    
+    def process_creator_with_videos(self, profile_data: Dict[str, Any], max_videos: int = 20) -> Optional[Creator]:
+        """Process creator data and scrape their videos."""
+        try:
+            # First process the creator
+            creator = self.process_creator_data(profile_data)
+            if not creator:
+                return None
+            
+            # Now scrape and process videos
+            from scraping.video_scraper import VideoScraper
+            
+            video_scraper = VideoScraper()
+            try:
+                # Scrape videos from the creator's profile
+                videos_data = video_scraper.scrape_creator_videos(
+                    creator.username, 
+                    creator.platform, 
+                    max_videos
+                )
+                
+                logger.info(f"Scraped {len(videos_data)} videos for {creator.username}")
+                
+                # Process each video
+                for video_data in videos_data:
+                    # Add creator reference to video data
+                    video_data['creator'] = creator
+                    self.process_video_data(video_data, creator)
+                
+                logger.info(f"Successfully processed {len(videos_data)} videos for {creator.username}")
+                
+            finally:
+                video_scraper.close()
+            
+            return creator
+        
+        except Exception as e:
+            logger.error(f"Error processing creator with videos: {str(e)}")
+            return None
     
     def create_performance_snapshot(self, creator: Creator) -> Optional[PerformanceSnapshot]:
         """Create a performance snapshot for a creator."""

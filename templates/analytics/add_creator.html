@@ -18,10 +18,11 @@
 <div class="row">
     <!-- URL Scraping Form -->
     <div class="col-lg-8">
+        <!-- Single URL Form -->
         <div class="card shadow mb-4">
             <div class="card-header py-3">
                 <h6 class="m-0 font-weight-bold text-primary">
-                    <i class="fas fa-link me-2"></i>Add Creator from URL
+                    <i class="fas fa-link me-2"></i>Add Single Creator
                 </h6>
             </div>
             <div class="card-body">
@@ -34,14 +35,25 @@
                         <div class="form-text">
                             Supported platforms: Instagram, TikTok, YouTube
                         </div>
+                        <div id="urlValidation" class="mt-2"></div>
                     </div>
                     
-                    <div class="mb-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="createSnapshot" checked>
-                            <label class="form-check-label" for="createSnapshot">
-                                Create performance snapshot
-                            </label>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="createSnapshot" checked>
+                                <label class="form-check-label" for="createSnapshot">
+                                    Create performance snapshot
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="markAsCompetitor">
+                                <label class="form-check-label" for="markAsCompetitor">
+                                    Mark as competitor
+                                </label>
+                            </div>
                         </div>
                     </div>
                     
@@ -62,12 +74,189 @@
                 
                 <!-- Results -->
                 <div id="scrapingResults" class="mt-3"></div>
+                
+                <!-- Manual Override Form (hidden by default) -->
+                <div id="manualOverrideForm" class="mt-3 d-none">
+                    <div class="card border-warning">
+                        <div class="card-header bg-warning text-dark">
+                            <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Manual Data Entry Required</h6>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted mb-3">
+                                The scraper couldn't get complete data (possibly due to anti-bot measures). 
+                                Please manually enter the missing information:
+                            </p>
+                            <form id="overrideForm">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="overrideFollowers" class="form-label">Followers Count</label>
+                                        <input type="number" class="form-control" id="overrideFollowers" min="0" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label for="overridePosts" class="form-label">Posts/Videos Count</label>
+                                        <input type="number" class="form-control" id="overridePosts" min="0">
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="overrideDisplayName" class="form-label">Display Name</label>
+                                    <input type="text" class="form-control" id="overrideDisplayName">
+                                </div>
+                                <div class="mb-3">
+                                    <label for="overrideBio" class="form-label">Bio/Description</label>
+                                    <textarea class="form-control" id="overrideBio" rows="2"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="fas fa-save me-2"></i>Save with Manual Data
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary ms-2" onclick="hideManualOverride()">
+                                    Cancel
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bulk Import Form -->
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-upload me-2"></i>Bulk Import Creators
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="bulkImportForm">
+                    <div class="mb-3">
+                        <label for="bulkUrls" class="form-label">Creator URLs (one per line)</label>
+                        <textarea class="form-control" id="bulkUrls" rows="6" 
+                                  placeholder="https://www.instagram.com/username1/&#10;https://www.tiktok.com/@username2&#10;https://www.youtube.com/@username3"></textarea>
+                        <div class="form-text">
+                            Enter multiple URLs, one per line. Maximum 10 URLs per batch.
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="bulkCreateSnapshot" checked>
+                                <label class="form-check-label" for="bulkCreateSnapshot">
+                                    Create performance snapshots
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="bulkMarkAsCompetitor">
+                                <label class="form-check-label" for="bulkMarkAsCompetitor">
+                                    Mark all as competitors
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success" id="bulkImportBtn">
+                        <i class="fas fa-upload me-2"></i>Bulk Import Creators
+                    </button>
+                </form>
+                
+                <!-- Bulk Loading indicator -->
+                <div id="bulkLoadingIndicator" class="d-none mt-3">
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm me-2" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <span>Processing bulk import...</span>
+                    </div>
+                </div>
+                
+                <!-- Bulk Results -->
+                <div id="bulkImportResults" class="mt-3"></div>
+            </div>
+        </div>
+
+        <!-- Manual Entry Form -->
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-edit me-2"></i>Manual Creator Entry
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="manualEntryForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="manualUsername" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="manualUsername" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="manualPlatform" class="form-label">Platform</label>
+                            <select class="form-select" id="manualPlatform" required>
+                                <option value="">Select Platform</option>
+                                <option value="instagram">Instagram</option>
+                                <option value="tiktok">TikTok</option>
+                                <option value="youtube">YouTube</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="manualDisplayName" class="form-label">Display Name</label>
+                            <input type="text" class="form-control" id="manualDisplayName">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="manualFollowers" class="form-label">Followers Count</label>
+                            <input type="number" class="form-control" id="manualFollowers" min="0">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="manualBio" class="form-label">Bio/Description</label>
+                        <textarea class="form-control" id="manualBio" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="manualVerified">
+                                <label class="form-check-label" for="manualVerified">
+                                    Verified Account
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="manualCompetitor">
+                                <label class="form-check-label" for="manualCompetitor">
+                                    Mark as Competitor
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="manualActive">
+                                <label class="form-check-label" for="manualActive">
+                                    Active Account
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-info" id="manualEntryBtn">
+                        <i class="fas fa-save me-2"></i>Save Creator
+                    </button>
+                </form>
+                
+                <!-- Manual Entry Results -->
+                <div id="manualEntryResults" class="mt-3"></div>
             </div>
         </div>
     </div>
     
-    <!-- Instructions -->
+    <!-- Sidebar -->
     <div class="col-lg-4">
+        <!-- Instructions -->
         <div class="card shadow mb-4">
             <div class="card-header py-3">
                 <h6 class="m-0 font-weight-bold text-primary">
@@ -106,11 +295,17 @@
                     <i class="fas fa-exclamation-triangle me-2"></i>
                     <strong>Note:</strong> Some profiles may be private or have limited data available.
                 </div>
+                
+                <div class="alert alert-warning mt-3">
+                    <i class="fas fa-shield-alt me-2"></i>
+                    <strong>TikTok Anti-Bot Protection:</strong> TikTok often shows captcha/verification pages to prevent automated scraping. 
+                    If this happens, you can use the manual entry form below to add creator data manually.
+                </div>
             </div>
         </div>
         
         <!-- Recent Additions -->
-        <div class="card shadow">
+        <div class="card shadow mb-4">
             <div class="card-header py-3">
                 <h6 class="m-0 font-weight-bold text-primary">
                     <i class="fas fa-clock me-2"></i>Recent Additions
@@ -124,6 +319,93 @@
                 </div>
             </div>
         </div>
+
+        <!-- Quick Stats -->
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-chart-bar me-2"></i>Quick Stats
+                    </h6>
+                    <button class="btn btn-sm btn-outline-primary" onclick="loadQuickStats()">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="quickStats">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-spinner fa-spin"></i> Loading...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Platform Tips -->
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-lightbulb me-2"></i>Platform Tips
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="accordion" id="platformTipsAccordion">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="instagramTips">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseInstagram">
+                                <i class="fab fa-instagram me-2 text-danger"></i>Instagram Tips
+                            </button>
+                        </h2>
+                        <div id="collapseInstagram" class="accordion-collapse collapse" data-bs-parent="#platformTipsAccordion">
+                            <div class="accordion-body">
+                                <ul class="small mb-0">
+                                    <li>Use profile URLs: <code>instagram.com/username</code></li>
+                                    <li>Private accounts may show limited data</li>
+                                    <li>Business accounts provide more insights</li>
+                                    <li>Best scraping time: 9 AM - 5 PM local time</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="tiktokTips">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTiktok">
+                                <i class="fab fa-tiktok me-2 text-dark"></i>TikTok Tips
+                            </button>
+                        </h2>
+                        <div id="collapseTiktok" class="accordion-collapse collapse" data-bs-parent="#platformTipsAccordion">
+                            <div class="accordion-body">
+                                <ul class="small mb-0">
+                                    <li>Use profile URLs: <code>tiktok.com/@username</code></li>
+                                    <li>Most reliable for follower counts</li>
+                                    <li>Video counts update frequently</li>
+                                    <li>Good for engagement metrics</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="youtubeTips">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseYoutube">
+                                <i class="fab fa-youtube me-2 text-danger"></i>YouTube Tips
+                            </button>
+                        </h2>
+                        <div id="collapseYoutube" class="accordion-collapse collapse" data-bs-parent="#platformTipsAccordion">
+                            <div class="accordion-body">
+                                <ul class="small mb-0">
+                                    <li>Use channel URLs: <code>youtube.com/@username</code></li>
+                                    <li>Subscriber counts are public</li>
+                                    <li>Video counts may be delayed</li>
+                                    <li>Good for long-form content analysis</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -132,17 +414,34 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     loadRecentCreators();
+    loadQuickStats();
     
-    // Handle form submission
+    // Handle form submissions
     document.getElementById('urlScrapingForm').addEventListener('submit', function(e) {
         e.preventDefault();
         scrapeCreator();
+    });
+    
+    document.getElementById('bulkImportForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        bulkImportCreators();
+    });
+    
+    document.getElementById('manualEntryForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        saveManualCreator();
+    });
+
+    // Real-time URL validation
+    document.getElementById('creatorUrl').addEventListener('input', function() {
+        validateUrl(this.value);
     });
 });
 
 function scrapeCreator() {
     const url = document.getElementById('creatorUrl').value.trim();
     const createSnapshot = document.getElementById('createSnapshot').checked;
+    const markAsCompetitor = document.getElementById('markAsCompetitor').checked;
     const scrapeBtn = document.getElementById('scrapeBtn');
     const loadingIndicator = document.getElementById('loadingIndicator');
     const results = document.getElementById('scrapingResults');
@@ -166,7 +465,8 @@ function scrapeCreator() {
         },
         body: JSON.stringify({
             url: url,
-            create_snapshot: createSnapshot
+            create_snapshot: createSnapshot,
+            mark_as_competitor: markAsCompetitor
         })
     })
     .then(response => response.json())
@@ -178,7 +478,8 @@ function scrapeCreator() {
             displayScrapingResults(data);
             Utils.showNotification('Creator added successfully!', 'success');
             document.getElementById('creatorUrl').value = '';
-            loadRecentCreators(); // Refresh recent creators
+            loadRecentCreators();
+            loadQuickStats();
         } else {
             Utils.showNotification(data.error || 'Failed to scrape creator', 'error');
             displayError(data.error || 'Unknown error occurred');
@@ -193,9 +494,218 @@ function scrapeCreator() {
     });
 }
 
+function retryScraping() {
+    const url = document.getElementById('creatorUrl').value.trim();
+    if (!url) {
+        Utils.showNotification('Please enter a URL first', 'error');
+        return;
+    }
+    
+    // Show retry message
+    const results = document.getElementById('scrapingResults');
+    results.innerHTML = `
+        <div class="alert alert-info">
+            <h6><i class="fas fa-clock me-2"></i>Retrying Scraping</h6>
+            <p class="mb-2">Waiting 30 seconds before retry to avoid anti-bot measures...</p>
+            <div class="progress">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%" id="retryProgress">0%</div>
+            </div>
+        </div>
+    `;
+    
+    // Countdown and retry
+    let countdown = 30;
+    const progressBar = document.getElementById('retryProgress');
+    
+    const countdownInterval = setInterval(() => {
+        countdown--;
+        const progress = ((30 - countdown) / 30) * 100;
+        progressBar.style.width = progress + '%';
+        progressBar.textContent = Math.round(progress) + '%';
+        
+        if (countdown <= 0) {
+            clearInterval(countdownInterval);
+            scrapeCreator();
+        }
+    }, 1000);
+}
+
+function bulkImportCreators() {
+    const urlsText = document.getElementById('bulkUrls').value.trim();
+    const createSnapshot = document.getElementById('bulkCreateSnapshot').checked;
+    const markAsCompetitor = document.getElementById('bulkMarkAsCompetitor').checked;
+    const bulkImportBtn = document.getElementById('bulkImportBtn');
+    const bulkLoadingIndicator = document.getElementById('bulkLoadingIndicator');
+    const results = document.getElementById('bulkImportResults');
+    
+    if (!urlsText) {
+        Utils.showNotification('Please enter URLs to import', 'error');
+        return;
+    }
+    
+    const urls = urlsText.split('\n').filter(url => url.trim()).slice(0, 10);
+    
+    if (urls.length === 0) {
+        Utils.showNotification('No valid URLs found', 'error');
+        return;
+    }
+    
+    // Validate URLs
+    const invalidUrls = urls.filter(url => !isValidUrl(url.trim()));
+    if (invalidUrls.length > 0) {
+        Utils.showNotification(`Invalid URLs found: ${invalidUrls.join(', ')}`, 'error');
+        return;
+    }
+    
+    // Show loading state with progress
+    bulkImportBtn.disabled = true;
+    bulkLoadingIndicator.classList.remove('d-none');
+    results.innerHTML = `
+        <div class="progress mb-3">
+            <div class="progress-bar" role="progressbar" style="width: 0%" id="bulkProgressBar">0%</div>
+        </div>
+        <div class="text-center">
+            <small class="text-muted">Processing ${urls.length} URLs...</small>
+        </div>
+    `;
+    
+    // Process URLs one by one
+    let processed = 0;
+    let successful = 0;
+    let failed = 0;
+    const results_data = [];
+    
+    urls.forEach((url, index) => {
+        setTimeout(() => {
+            fetch('/api/scrape-url/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    url: url.trim(),
+                    create_snapshot: createSnapshot,
+                    mark_as_competitor: markAsCompetitor
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                processed++;
+                
+                if (data.success) {
+                    successful++;
+                    results_data.push({ url: url.trim(), success: true, data: data.creator });
+                } else {
+                    failed++;
+                    results_data.push({ url: url.trim(), success: false, error: data.error });
+                }
+                
+                // Update progress bar
+                const progress = Math.round((processed / urls.length) * 100);
+                const progressBar = document.getElementById('bulkProgressBar');
+                if (progressBar) {
+                    progressBar.style.width = progress + '%';
+                    progressBar.textContent = progress + '%';
+                }
+                
+                // Update progress if complete
+                if (processed === urls.length) {
+                    bulkLoadingIndicator.classList.add('d-none');
+                    bulkImportBtn.disabled = false;
+                    displayBulkResults(results_data, successful, failed);
+                    document.getElementById('bulkUrls').value = '';
+                    loadRecentCreators();
+                    loadQuickStats();
+                }
+            })
+            .catch(error => {
+                processed++;
+                failed++;
+                results_data.push({ url: url.trim(), success: false, error: 'Network error' });
+                
+                // Update progress bar
+                const progress = Math.round((processed / urls.length) * 100);
+                const progressBar = document.getElementById('bulkProgressBar');
+                if (progressBar) {
+                    progressBar.style.width = progress + '%';
+                    progressBar.textContent = progress + '%';
+                }
+                
+                if (processed === urls.length) {
+                    bulkLoadingIndicator.classList.add('d-none');
+                    bulkImportBtn.disabled = false;
+                    displayBulkResults(results_data, successful, failed);
+                }
+            });
+        }, index * 1000); // 1 second delay between requests
+    });
+}
+
+function saveManualCreator() {
+    const formData = {
+        username: document.getElementById('manualUsername').value.trim(),
+        platform: document.getElementById('manualPlatform').value,
+        display_name: document.getElementById('manualDisplayName').value.trim(),
+        followers_count: parseInt(document.getElementById('manualFollowers').value) || 0,
+        bio: document.getElementById('manualBio').value.trim(),
+        is_verified: document.getElementById('manualVerified').checked,
+        is_competitor: document.getElementById('manualCompetitor').checked,
+        is_active: document.getElementById('manualActive').checked
+    };
+    
+    if (!formData.username || !formData.platform) {
+        Utils.showNotification('Username and platform are required', 'error');
+        return;
+    }
+    
+    const manualEntryBtn = document.getElementById('manualEntryBtn');
+    const results = document.getElementById('manualEntryResults');
+    
+    manualEntryBtn.disabled = true;
+    
+    // Make API call to create creator manually
+    fetch('/api/create-creator/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        manualEntryBtn.disabled = false;
+        
+        if (data.id) {
+            displayManualEntryResults(data);
+            Utils.showNotification('Creator saved successfully!', 'success');
+            document.getElementById('manualEntryForm').reset();
+            loadRecentCreators();
+            loadQuickStats();
+        } else {
+            Utils.showNotification('Failed to save creator', 'error');
+            displayManualEntryError(data);
+        }
+    })
+    .catch(error => {
+        manualEntryBtn.disabled = false;
+        console.error('Error:', error);
+        Utils.showNotification('Network error occurred', 'error');
+        displayManualEntryError({ error: 'Network error occurred' });
+    });
+}
+
 function displayScrapingResults(data) {
     const results = document.getElementById('scrapingResults');
     const creator = data.creator;
+    const scrapedData = data.scraped_data || {};
+    
+    // Check if we need to show manual override form
+    if (creator.followers_count === 0 && scrapedData.followers_count === 0) {
+        showManualOverrideForm(creator, scrapedData);
+        return;
+    }
     
     results.innerHTML = `
         <div class="alert alert-success">
@@ -212,8 +722,214 @@ function displayScrapingResults(data) {
                     <strong>Verified:</strong> ${creator.is_verified ? '✅' : '❌'}
                 </div>
             </div>
+            
+            ${scrapedData.platform ? `
+            <div class="mt-3 p-3 bg-light rounded">
+                <h6><i class="fas fa-info-circle me-2"></i>Scraped Data Summary</h6>
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Platform Detected:</strong> ${scrapedData.platform}<br>
+                        <strong>Follower Count:</strong> ${Utils.formatNumber(scrapedData.followers_count || 0)}<br>
+                        <strong>Post Count:</strong> ${Utils.formatNumber(scrapedData.posts_count || 0)}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Verification Status:</strong> ${scrapedData.is_verified ? '✅ Verified' : '❌ Not Verified'}<br>
+                        <strong>Privacy Status:</strong> ${scrapedData.is_private ? '🔒 Private' : '🌐 Public'}<br>
+                        <strong>Competitor Marked:</strong> ${creator.is_competitor ? '✅ Yes' : '❌ No'}
+                    </div>
+                </div>
+            </div>
+            ` : ''}
+            
             <div class="mt-3">
-                <a href="/creator/${creator.id}/" class="btn btn-sm btn-outline-primary">
+                <a href="/creator/${creator.id}/" class="btn btn-sm btn-outline-primary me-2">
+                    <i class="fas fa-eye me-1"></i>View Creator Details
+                </a>
+                <button class="btn btn-sm btn-outline-secondary" onclick="addAnotherCreator()">
+                    <i class="fas fa-plus me-1"></i>Add Another Creator
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function showManualOverrideForm(creator, scrapedData) {
+    const results = document.getElementById('scrapingResults');
+    const manualForm = document.getElementById('manualOverrideForm');
+    
+    // Show warning message
+    results.innerHTML = `
+        <div class="alert alert-warning">
+            <h6><i class="fas fa-exclamation-triangle me-2"></i>Incomplete Data Detected</h6>
+            <p class="mb-2">
+                The scraper couldn't get complete follower count data. This often happens due to:
+            </p>
+            <ul class="mb-3">
+                <li>TikTok's anti-bot measures (captcha/verification)</li>
+                <li>Private or restricted profiles</li>
+                <li>Rate limiting or temporary blocks</li>
+            </ul>
+            <p class="mb-0">
+                <strong>Creator was created with basic info:</strong><br>
+                Username: ${creator.username} | Platform: ${creator.platform}<br>
+                Please use the form below to manually enter the missing data.
+            </p>
+        </div>
+    `;
+    
+    // Pre-fill form with any available data
+    if (scrapedData.display_name) {
+        document.getElementById('overrideDisplayName').value = scrapedData.display_name;
+    }
+    if (scrapedData.posts_count) {
+        document.getElementById('overridePosts').value = scrapedData.posts_count;
+    }
+    
+    // Show manual override form
+    manualForm.classList.remove('d-none');
+    
+    // Handle form submission
+    document.getElementById('overrideForm').onsubmit = function(e) {
+        e.preventDefault();
+        saveManualOverride(creator.id);
+    };
+}
+
+function saveManualOverride(creatorId) {
+    const formData = {
+        followers_count: parseInt(document.getElementById('overrideFollowers').value) || 0,
+        posts_count: parseInt(document.getElementById('overridePosts').value) || 0,
+        display_name: document.getElementById('overrideDisplayName').value.trim(),
+        bio: document.getElementById('overrideBio').value.trim()
+    };
+    
+    // Update creator via API
+    fetch(`/api/creators/${creatorId}/`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.id) {
+            Utils.showNotification('Creator updated with manual data!', 'success');
+            hideManualOverride();
+            loadRecentCreators();
+            loadQuickStats();
+            
+            // Show updated results
+            displayScrapingResults({
+                creator: data,
+                scraped_data: {
+                    platform: data.platform,
+                    followers_count: data.followers_count,
+                    posts_count: data.posts_count,
+                    is_verified: data.is_verified,
+                    is_private: data.is_private
+                }
+            });
+        } else {
+            Utils.showNotification('Failed to update creator', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        Utils.showNotification('Network error occurred', 'error');
+    });
+}
+
+function hideManualOverride() {
+    document.getElementById('manualOverrideForm').classList.add('d-none');
+    document.getElementById('scrapingResults').innerHTML = '';
+}
+
+function displayBulkResults(results_data, successful, failed) {
+    const results = document.getElementById('bulkImportResults');
+    
+    let html = `
+        <div class="alert alert-${successful > 0 ? 'success' : 'warning'}">
+            <h6><i class="fas fa-${successful > 0 ? 'check-circle' : 'exclamation-triangle'} me-2"></i>Bulk Import Complete</h6>
+            <p><strong>Results:</strong> ${successful} successful, ${failed} failed</p>
+        </div>
+    `;
+    
+    if (successful > 0) {
+        html += '<h6><i class="fas fa-check me-2"></i>Successful Imports:</h6>';
+        results_data.filter(r => r.success).forEach(result => {
+            html += `
+                <div class="alert alert-success mb-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${result.data.username}</strong> 
+                            <span class="badge bg-primary ms-2">${result.data.platform}</span>
+                            <br>
+                            <small class="text-muted">
+                                ${Utils.formatNumber(result.data.followers_count)} followers • 
+                                ${Utils.formatNumber(result.data.posts_count || 0)} posts
+                            </small>
+                        </div>
+                        <a href="/creator/${result.data.id}/" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    </div>
+                </div>
+            `;
+        });
+    }
+    
+    if (failed > 0) {
+        html += '<h6><i class="fas fa-times me-2"></i>Failed Imports:</h6>';
+        results_data.filter(r => !r.success).forEach(result => {
+            html += `
+                <div class="alert alert-danger mb-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${result.url}</strong><br>
+                            <small class="text-muted">${result.error}</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="retryUrl('${result.url}')">
+                            <i class="fas fa-redo"></i> Retry
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+    
+    html += `
+        <div class="mt-3">
+            <button class="btn btn-outline-primary" onclick="clearBulkResults()">
+                <i class="fas fa-trash me-1"></i>Clear Results
+            </button>
+        </div>
+    `;
+    
+    results.innerHTML = html;
+}
+
+function displayManualEntryResults(data) {
+    const results = document.getElementById('manualEntryResults');
+    
+    results.innerHTML = `
+        <div class="alert alert-success">
+            <h6><i class="fas fa-check-circle me-2"></i>Creator Saved Successfully!</h6>
+            <div class="row mt-3">
+                <div class="col-md-6">
+                    <strong>Username:</strong> ${data.username}<br>
+                    <strong>Display Name:</strong> ${data.display_name || 'N/A'}<br>
+                    <strong>Platform:</strong> <span class="badge bg-primary">${data.platform}</span>
+                </div>
+                <div class="col-md-6">
+                    <strong>Followers:</strong> ${Utils.formatNumber(data.followers_count)}<br>
+                    <strong>Verified:</strong> ${data.is_verified ? '✅' : '❌'}<br>
+                    <strong>Competitor:</strong> ${data.is_competitor ? '✅' : '❌'}
+                </div>
+            </div>
+            <div class="mt-3">
+                <a href="/creator/${data.id}/" class="btn btn-sm btn-outline-primary">
                     <i class="fas fa-eye me-1"></i>View Creator Details
                 </a>
             </div>
@@ -223,10 +939,55 @@ function displayScrapingResults(data) {
 
 function displayError(error) {
     const results = document.getElementById('scrapingResults');
+    
+    // Check if this is a captcha-related error
+    if (error.toLowerCase().includes('captcha') || error.toLowerCase().includes('verification') || error.toLowerCase().includes('anti-bot')) {
+        results.innerHTML = `
+            <div class="alert alert-warning">
+                <h6><i class="fas fa-shield-alt me-2"></i>Anti-Bot Protection Detected</h6>
+                <p class="mb-2">
+                    TikTok is showing a captcha or verification page. This is a common anti-bot measure.
+                </p>
+                <div class="mb-3">
+                    <strong>What you can do:</strong>
+                    <ul class="mb-0 mt-2">
+                        <li>Wait a few minutes and try again</li>
+                        <li>Use the manual entry form below</li>
+                        <li>Try scraping during off-peak hours</li>
+                    </ul>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-primary" onclick="retryScraping()">
+                        <i class="fas fa-redo me-2"></i>Retry in 30s
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="showManualEntryForm()">
+                        <i class="fas fa-edit me-2"></i>Enter Data Manually
+                    </button>
+                </div>
+            </div>
+        `;
+    } else {
+        results.innerHTML = `
+            <div class="alert alert-danger">
+                <h6><i class="fas fa-exclamation-triangle me-2"></i>Scraping Failed</h6>
+                <p class="mb-0">${error}</p>
+            </div>
+        `;
+    }
+}
+
+function showManualEntryForm() {
+    // Hide the error message and show the manual entry form
+    document.getElementById('scrapingResults').innerHTML = '';
+    document.getElementById('manualEntryForm').scrollIntoView({ behavior: 'smooth' });
+}
+
+function displayManualEntryError(data) {
+    const results = document.getElementById('manualEntryResults');
     results.innerHTML = `
         <div class="alert alert-danger">
-            <h6><i class="fas fa-exclamation-triangle me-2"></i>Scraping Failed</h6>
-            <p class="mb-0">${error}</p>
+            <h6><i class="fas fa-exclamation-triangle me-2"></i>Save Failed</h6>
+            <p class="mb-0">${data.error || 'Unknown error occurred'}</p>
         </div>
     `;
 }
@@ -260,6 +1021,42 @@ function loadRecentCreators() {
         });
 }
 
+function loadQuickStats() {
+    fetch('/api/creators/dashboard/')
+        .then(response => response.json())
+        .then(data => {
+            const container = document.getElementById('quickStats');
+            
+            container.innerHTML = `
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <div class="h4 text-primary">${data.total_creators || 0}</div>
+                        <small class="text-muted">Total Creators</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="h4 text-success">${data.total_followers ? Utils.formatNumber(data.total_followers) : 0}</div>
+                        <small class="text-muted">Total Followers</small>
+                    </div>
+                </div>
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <div class="h4 text-info">${data.platform_distribution?.instagram || 0}</div>
+                        <small class="text-muted">Instagram</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="h4 text-danger">${data.platform_distribution?.tiktok || 0}</div>
+                        <small class="text-muted">TikTok</small>
+                    </div>
+                </div>
+            `;
+        })
+        .catch(error => {
+            console.error('Error loading quick stats:', error);
+            document.getElementById('quickStats').innerHTML = 
+                '<div class="text-center text-muted">Error loading stats</div>';
+        });
+}
+
 function getCookie(name) {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -273,6 +1070,76 @@ function getCookie(name) {
         }
     }
     return cookieValue;
+}
+
+// Utility functions
+function isValidUrl(string) {
+    try {
+        new URL(string);
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function validateUrl(url) {
+    const validationDiv = document.getElementById('urlValidation');
+    if (!url.trim()) {
+        validationDiv.innerHTML = '';
+        return;
+    }
+    
+    if (!isValidUrl(url)) {
+        validationDiv.innerHTML = `
+            <div class="alert alert-warning py-2 mb-0">
+                <i class="fas fa-exclamation-triangle me-2"></i>Invalid URL format
+            </div>
+        `;
+        return;
+    }
+    
+    const platform = detectPlatform(url);
+    if (platform) {
+        validationDiv.innerHTML = `
+            <div class="alert alert-success py-2 mb-0">
+                <i class="fas fa-check-circle me-2"></i>Detected platform: <strong>${platform}</strong>
+            </div>
+        `;
+    } else {
+        validationDiv.innerHTML = `
+            <div class="alert alert-info py-2 mb-0">
+                <i class="fas fa-info-circle me-2"></i>URL format looks good
+            </div>
+        `;
+    }
+}
+
+function detectPlatform(url) {
+    if (url.includes('instagram.com')) {
+        return 'Instagram';
+    } else if (url.includes('tiktok.com')) {
+        return 'TikTok';
+    } else if (url.includes('youtube.com')) {
+        return 'YouTube';
+    }
+    return null;
+}
+
+function addAnotherCreator() {
+    document.getElementById('creatorUrl').value = '';
+    document.getElementById('scrapingResults').innerHTML = '';
+    document.getElementById('urlValidation').innerHTML = '';
+    document.getElementById('creatorUrl').focus();
+}
+
+function retryUrl(url) {
+    document.getElementById('creatorUrl').value = url;
+    document.getElementById('scrapingResults').innerHTML = '';
+    scrapeCreator();
+}
+
+function clearBulkResults() {
+    document.getElementById('bulkImportResults').innerHTML = '';
 }
 </script>
 {% endblock %}
